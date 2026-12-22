@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Лабораторная работа: порождение икосаэдра матрицами 3×3</title>
+  <script src="https://plot.ly"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    #plot { width: 100%; height: 560px; }
+  </style>
+</head>
+<body>
+  <h1>Порождение икосаэдра матрицами 3×3</h1>
+  <p>Интерактивную 3D-модель можно вращать мышкой или пальцем.</p>
+
+  <div class="card">
+    <div id="plot"></div>
+  </div>
+
+  <div class="card">
+    <h3>Результаты вычислений (пункты 1–4)</h3>
+    <pre id="output">Вычисление...</pre>
+  </div>
+
+  <script>
+    // 1. Умножение матриц 3x3 и матрицы на вектор (без сторонних библиотек)
+    function matMul(A, B) {
+      const res = [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          for (let k = 0; k < 3; k++) {
+            res[i][j] += A[i][k] * B[k][j];
+          }
+        }
+      }
+      return res;
+    }
+
+    function matVecMul(M, v) {
+      return [
+        M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2],
+        M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2],
+        M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2],
+      ];
+    }
+
+    const E = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+
+    const angle = (2 * Math.PI) / 5;
+    const R = [
+      [1, 0, 0],
+      [0, Math.cos(angle), Math.sin(angle)],
+      [0, -Math.sin(angle), Math.cos(angle)],
+    ];
+
+    const s5 = Math.sqrt(5);
+    const X = [
+      [1 / s5, 2 / s5, 0],
+      [2 / s5, -1 / s5, 0],
+      [0, 0, -1],
+    ];
+
+    // 2. Генерация всех 60 уникальных матриц (BFS)
+    function matrixKey(M) {
+      return M.map(row =>
+        row.map(val => (Math.round(val * 1e6) / 1e6 + 0).toFixed(6)).join(",")
+      ).join(";");
+    }
+
+    const uniqueMatrices = new Map();
+    const queue = [E];
+    uniqueMatrices.set(matrixKey(E), E);
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (const G of [R, X]) {
+        const nxt = matMul(cur, G);
+        const key = matrixKey(nxt);
+        if (!uniqueMatrices.has(key)) {
+          uniqueMatrices.set(key, nxt);
+          queue.push(nxt);
+        }
+      }
+    }
+
+    const group60 = Array.from(uniqueMatrices.values());
+
+    // 3. Применение матриц к стартовой вершине v0
+    const phi = (1 + Math.sqrt(5)) / 2;
+    const v0 = [Math.sqrt(1 + phi * phi), 0, 0];
+
+    function pointKey(p) {
+      return p.map(c => (Math.round(c * 1e6) / 1e6 + 0).toFixed(6)).join(",");
+    }
+
+    const uniqueVertices = new Map();
+    for (const M of group60) {
+      const v = matVecMul(M, v0);
+      uniqueVertices.set(pointKey(v), v);
+    }
+    const vertices = Array.from(uniqueVertices.values());
+
+    // 4. Проверка равенства длин всех рёбер
+    function dist(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    }
+
+    const pairs = [];
+    for (let i = 0; i < vertices.length; i++) {
+      for (let j = i + 1; j < vertices.length; j++) {
+        pairs.push({ i, j, d: dist(vertices[i], vertices[j]) });
+      }
+    }
+
+    const minDist = Math.min(...pairs.map(p => p.d));
+    const edges = pairs.filter(p => Math.abs(p.d - minDist) < 1e-5);
+    const allEqual = edges.every(e => Math.abs(e.d - minDist) < 1e-6);
+
+    // Вывод текста в блок
+    let log = "";
+    log += `2. Сгенерировано уникальных матриц: ${group60.length}\n`;
+    log += `3. Получено уникальных вершин: ${vertices.length}\n\n`;
+    vertices.forEach((v, idx) => {
+      const num = String(idx + 1).padStart(2, " ");
+      const coords = v.map(c => c.toFixed(4).padStart(8, " ")).join(", ");
+      log += `   Вершина ${num}: (${coords})\n`;
+    });
+    log += `\n4. Найдено рёбер (соседних пар): ${edges.length}\n`;
+    log += `   Длина каждого ребра: ${minDist.toFixed(6)} (все равны: ${allEqual})`;
+    document.getElementById("output").textContent = log;
+
+    // 5. 3D-визуализация через Plotly
+    const edgeX = [], edgeY = [], edgeZ = [];
+    for (const { i, j } of edges) {
+      edgeX.push(vertices[i][0], vertices[j][0], null);
+      edgeY.push(vertices[i][1], vertices[j][1], null);
+      edgeZ.push(vertices[i][2], vertices[j][2], null);
+    }
+
+    const edgesTrace = {
+      type: "scatter3d",
+      mode: "lines",
+      name: "Рёбра (30)",
+      x: edgeX,
+      y: edgeY,
+      z: edgeZ,
+      line: { color: "#2563eb", width: 4 },
+      hoverinfo: "none",
+    };
+
+    const verticesTrace = {
+      type: "scatter3d",
+      mode: "markers+text",
+      name: "Вершины (12)",
+      x: vertices.map(v => v[0]),
+      y: vertices.map(v => v[1]),
+      z: vertices.map(v => v[2]),
+      text: vertices.map((_, idx) => `v${idx + 1}`),
+      textposition: "top center",
+      marker: { color: "#dc2626", size: 6 },
+    };
+
+    Plotly.newPlot("plot", [edgesTrace, verticesTrace], {
+      margin: { l: 0, r: 0, b: 0, t: 10 },
+      scene: {
+        aspectmode: "data",
+        xaxis: { title: "X" },
+        yaxis: { title: "Y" },
+        zaxis: { title: "Z" },
+      },
+      legend: { x: 0.02, y: 0.98 },
+    }, { responsive: true });
+  </script>
+</body>
+</html>
