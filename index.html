@@ -13,14 +13,17 @@
       padding: 0 12px;
       background: #f8fafc;
       color: #0f172a;
+      line-height: 1.55;
     }
-    h1 { font-size: 1.4rem; margin-bottom: 8px; }
+    h1 { font-size: 1.45rem; margin-bottom: 6px; }
+    h3 { margin-top: 0; margin-bottom: 10px; font-size: 1.1rem; }
+    .subtitle { color: #475569; margin-top: 0; margin-bottom: 16px; }
     .card {
       width: 100%;
       background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
-      padding: 14px 16px;
+      padding: 16px 18px;
       margin-bottom: 16px;
       overflow: hidden;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
@@ -62,11 +65,11 @@
       margin: 0;
     }
     summary {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 600;
       cursor: pointer;
       user-select: none;
-      padding: 4px 0;
+      padding: 2px 0;
     }
     .code-header {
       display: flex;
@@ -81,11 +84,28 @@
       font-weight: 500;
     }
     .repo-link:hover { text-decoration: underline; }
+    .math-list {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .math-list li {
+      margin-bottom: 10px;
+    }
+    .math-list li:last-child {
+      margin-bottom: 0;
+    }
+    .formula {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
   </style>
 </head>
 <body>
   <h1>Порождение икосаэдра матрицами 3×3</h1>
-  <p>Зажмите левую кнопку мыши (или проведите пальцем), чтобы вращать 3D-икосаэдр.</p>
+  <p class="subtitle">Зажмите левую кнопку мыши (или проведите пальцем), чтобы вращать 3D-икосаэдр.</p>
 
   <div class="card">
     <div class="controls">
@@ -97,8 +117,23 @@
   </div>
 
   <div class="card">
-    <h3 style="margin-top: 0;">Результаты вычислений (пункты 1–4)</h3>
+    <h3>Результаты вычислений (пункты 1–4)</h3>
     <pre id="output">Вычисление...</pre>
+  </div>
+
+  <div class="card">
+    <h3>Математическая справка</h3>
+    <ul class="math-list">
+      <li>
+        <strong>Геометрический смысл матриц:</strong> обе матрицы являются ортогональными с определителем <span class="formula">+1</span>, то есть задают чистые повороты в 3D-пространстве. Матрица <span class="formula">R</span> поворачивает пространство на <span class="formula">72° (2π/5)</span> вокруг оси <span class="formula">Ox</span>, а матрица <span class="formula">X</span> — на <span class="formula">180°</span> вокруг оси, проходящей через середину ребра.
+      </li>
+      <li>
+        <strong>Определяющие соотношения:</strong> пять поворотов на <span class="formula">72°</span> дают полный оборот (<span class="formula">R⁵ = E</span>), два поворота на <span class="formula">180°</span> возвращают фигуру на место (<span class="formula">X² = E</span>), а композиция <span class="formula">XR</span> задаёт поворот на <span class="formula">120°</span> вокруг центра треугольной грани (<span class="formula">(XR)³ = E</span>). Эти соотношения задают конечную группу вращений икосаэдра <span class="formula">A₅</span>.
+      </li>
+      <li>
+        <strong>Почему 60 матриц и 12 вершин:</strong> у икосаэдра 12 вершин, и вокруг каждой существует 5 поворотных симметрий (<span class="formula">12 × 5 = 60</span> элементов группы). Стартовая точка <span class="formula">v₀ = (√(1 + φ²), 0, 0)</span> лежит прямо на оси <span class="formula">Ox</span>, поэтому вращение <span class="formula">R</span> оставляет её на месте (<span class="formula">R·v₀ = v₀</span>). В результате все 60 матриц разбиваются на 12 смежных классов по 5 матриц, давая ровно 12 различных вершин с длиной ребра <span class="formula">2.0</span>.
+      </li>
+    </ul>
   </div>
 
   <div class="card">
