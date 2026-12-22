@@ -22,13 +22,17 @@
       margin-bottom: 16px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    canvas {
+        canvas {
       width: 100%;
-      height: 500px;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 880 / 500;
       display: block;
+      margin: 0 auto;
       cursor: grab;
       touch-action: none;
     }
+
     canvas:active { cursor: grabbing; }
     pre {
       background: #0f172a;
