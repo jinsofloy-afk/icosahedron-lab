@@ -5,44 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Лабораторная работа: порождение икосаэдра матрицами 3×3</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      max-width: 960px;
-      margin: 24px auto;
-      padding: 0 16px;
+      max-width: 900px;
+      margin: 16px auto;
+      padding: 0 12px;
       background: #f8fafc;
       color: #0f172a;
     }
-    h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; }
     .card {
+      width: 100%;
       background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: 14px 16px;
       margin-bottom: 16px;
+      overflow: hidden;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-        canvas {
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 6px 14px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    button:hover { background: #e2e8f0; }
+    canvas {
+      display: block;
       width: 100%;
       max-width: 100%;
       height: auto;
-      aspect-ratio: 880 / 500;
-      display: block;
-      margin: 0 auto;
       cursor: grab;
       touch-action: none;
     }
-
     canvas:active { cursor: grabbing; }
     pre {
       background: #0f172a;
       color: #e2e8f0;
-      padding: 14px;
+      padding: 12px;
       border-radius: 8px;
       overflow-x: auto;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       line-height: 1.45;
+      margin: 0;
     }
+    summary {
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 0;
+    }
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0 8px;
+    }
+    .repo-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .repo-link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -50,12 +88,180 @@
   <p>Зажмите левую кнопку мыши (или проведите пальцем), чтобы вращать 3D-икосаэдр.</p>
 
   <div class="card">
-    <canvas id="scene" width="880" height="500"></canvas>
+    <div class="controls">
+      <button id="zoomOut">Уменьшить (−)</button>
+      <button id="zoomIn">Увеличить (+)</button>
+      <button id="resetView">Сбросить вид</button>
+    </div>
+    <canvas id="scene" width="800" height="520"></canvas>
   </div>
 
   <div class="card">
-    <h3>Результаты вычислений (пункты 1–4)</h3>
+    <h3 style="margin-top: 0;">Результаты вычислений (пункты 1–4)</h3>
     <pre id="output">Вычисление...</pre>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Исходный код решения на Python (нажмите, чтобы раскрыть)</summary>
+      <div class="code-header">
+        <a class="repo-link" href="https://github.com" target="_blank">Открыть репозиторий на GitHub ↗</a>
+        <button id="copyBtn">Скопировать код</button>
+      </div>
+      <pre><code id="pythonCode">import math
+from collections import deque
+import matplotlib.pyplot as plt
+
+# --- 1. Умножение матриц 3x3 и умножение матрицы на вектор ---
+
+def mat_mul(A, B):
+    """Умножение двух матриц 3x3 без сторонних библиотек."""
+    result = [[0.0] * 3 for _ in range(3)]
+    for i in range(3):
+        for j in range(3):
+            for k in range(3):
+                result[i][j] += A[i][k] * B[k][j]
+    return result
+
+def mat_vec_mul(M, v):
+    """Умножение матрицы 3x3 на вектор-столбец длины 3."""
+    return [
+        sum(M[i][j] * v[j] for j in range(3))
+        for i in range(3)
+    ]
+
+# Исходные матрицы E, R и X
+E = [
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+]
+
+angle = 2 * math.pi / 5
+R = [
+    [1.0, 0.0, 0.0],
+    [0.0, math.cos(angle), math.sin(angle)],
+    [0.0, -math.sin(angle), math.cos(angle)],
+]
+
+s5 = math.sqrt(5)
+X = [
+    [1.0 / s5, 2.0 / s5, 0.0],
+    [2.0 / s5, -1.0 / s5, 0.0],
+    [0.0, 0.0, -1.0],
+]
+
+# Проверка соотношений X^2 = E, R^5 = E, (XR)^3 = E
+def mat_pow(M, power):
+    res = E
+    for _ in range(power):
+        res = mat_mul(res, M)
+    return res
+
+def matrices_equal(A, B, tol=1e-6):
+    return all(
+        math.isclose(A[i][j], B[i][j], abs_tol=tol)
+        for i in range(3) for j in range(3)
+    )
+
+XR = mat_mul(X, R)
+print("Проверка соотношений:")
+print("  X^2 == E:", matrices_equal(mat_pow(X, 2), E))
+print("  R^5 == E:", matrices_equal(mat_pow(R, 5), E))
+print("  (XR)^3 == E:", matrices_equal(mat_pow(XR, 3), E))
+
+# --- 2. Генерация всех 60 уникальных матриц группы вращений ---
+
+def matrix_key(M, digits=6):
+    """Округляет элементы матрицы в кортеж для проверки уникальности."""
+    return tuple(
+        tuple(round(val, digits) + 0.0 for val in row)
+        for row in M
+    )
+
+def generate_group(generators):
+    """Перебор всех произведений матриц методом поиска в ширину (BFS)."""
+    unique_matrices = {}
+    queue = deque([E])
+    unique_matrices[matrix_key(E)] = E
+
+    while queue:
+        current = queue.popleft()
+        for G in generators:
+            nxt = mat_mul(current, G)
+            key = matrix_key(nxt)
+            if key not in unique_matrices:
+                unique_matrices[key] = nxt
+                queue.append(nxt)
+
+    return list(unique_matrices.values())
+
+group_60 = generate_group([R, X])
+print(f"\n2. Сгенерировано уникальных матриц: {len(group_60)}")
+
+# --- 3. Получение 12 вершин икосаэдра из стартовой точки v0 ---
+
+phi = (1 + math.sqrt(5)) / 2
+v0 = [math.sqrt(1 + phi**2), 0.0, 0.0]
+
+def point_key(p, digits=6):
+    return tuple(round(coord, digits) + 0.0 for coord in p)
+
+unique_vertices = {}
+for M in group_60:
+    v = mat_vec_mul(M, v0)
+    unique_vertices[point_key(v)] = v
+
+vertices = list(unique_vertices.values())
+print(f"3. Получено уникальных вершин: {len(vertices)}")
+for idx, v in enumerate(vertices, 1):
+    print(f"   Вершина {idx:2d}: ({v[0]: .4f}, {v[1]: .4f}, {v[2]: .4f})")
+
+# --- 4. Проверка равенства длин всех рёбер ---
+
+def distance(p1, p2):
+    return math.sqrt(sum((a - b) ** 2 for a, b in zip(p1, p2)))
+
+all_dists = []
+for i in range(len(vertices)):
+    for j in range(i + 1, len(vertices)):
+        d = distance(vertices[i], vertices[j])
+        all_dists.append((d, i, j))
+
+min_dist = min(d for d, _, _ in all_dists)
+edges = [(i, j, d) for d, i, j in all_dists if math.isclose(d, min_dist, rel_tol=1e-5)]
+
+print(f"\n4. Найдено рёбер (соседних пар вершин): {len(edges)}")
+print(f"   Длина каждого ребра: {min_dist:.6f} (все равны: {all(math.isclose(d, min_dist) for _, _, d in edges)})")
+
+# --- 5. 3D-визуализация икосаэдра ---
+
+fig = plt.figure(figsize=(8, 8))
+ax = fig.add_subplot(111, projection="3d")
+
+xs = [v[0] for v in vertices]
+ys = [v[1] for v in vertices]
+zs = [v[2] for v in vertices]
+
+ax.scatter(xs, ys, zs, color="crimson", s=70, label="Вершины (12)")
+
+for i, j, _ in edges:
+    ax.plot(
+        [vertices[i][0], vertices[j][0]],
+        [vertices[i][1], vertices[j][1]],
+        [vertices[i][2], vertices[j][2]],
+        color="steelblue",
+        linewidth=1.5,
+    )
+
+ax.set_title("Икосаэдр, порождённый матрицами R и X")
+ax.set_xlabel("X")
+ax.set_ylabel("Y")
+ax.set_zlabel("Z")
+ax.set_box_aspect([1, 1, 1])
+ax.legend()
+plt.show()</code></pre>
+    </details>
   </div>
 
   <script>
@@ -163,6 +369,7 @@
 
     let rotX = 0.45;
     let rotY = 0.65;
+    let zoom = 0.14;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -176,8 +383,8 @@
       const y2 = y * cosX - z1 * sinX;
       const z2 = y * sinX + z1 * cosX;
 
-      const fov = 6.5;
-      const scale = Math.min(w, h) * 0.24;
+      const fov = 8.0;
+      const scale = Math.min(w, h) * zoom;
       const factor = fov / (fov + z2);
 
       return {
@@ -210,7 +417,7 @@
       }
 
       const sorted = [...projected].sort((a, b) => b.z - a.z);
-      ctx.font = "600 14px system-ui, sans-serif";
+      ctx.font = "600 15px system-ui, sans-serif";
       for (const p of sorted) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.z < 0 ? 6 : 4.5, 0, Math.PI * 2);
@@ -224,6 +431,32 @@
         ctx.fillText(`v${p.idx + 1}`, p.x + 8, p.y - 6);
       }
     }
+
+    document.getElementById("zoomOut").addEventListener("click", () => {
+      zoom = Math.max(0.05, zoom - 0.02);
+      draw();
+    });
+
+    document.getElementById("zoomIn").addEventListener("click", () => {
+      zoom = Math.min(0.4, zoom + 0.02);
+      draw();
+    });
+
+    document.getElementById("resetView").addEventListener("click", () => {
+      rotX = 0.45;
+      rotY = 0.65;
+      zoom = 0.14;
+      draw();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const code = document.getElementById("pythonCode").textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "Скопировано!";
+        setTimeout(() => { btn.textContent = "Скопировать код"; }, 2000);
+      });
+    });
 
     canvas.addEventListener("pointerdown", e => {
       dragging = true;
