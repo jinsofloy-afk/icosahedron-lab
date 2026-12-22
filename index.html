@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Лабораторная работа: порождение икосаэдра матрицами 3×3</title>
-  <script src="https://plot.ly"></script>
-
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -24,6 +22,14 @@
       margin-bottom: 16px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
+    canvas {
+      width: 100%;
+      height: 500px;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active { cursor: grabbing; }
     pre {
       background: #0f172a;
       color: #e2e8f0;
@@ -33,15 +39,14 @@
       font-size: 0.9rem;
       line-height: 1.45;
     }
-    #plot { width: 100%; height: 560px; }
   </style>
 </head>
 <body>
   <h1>Порождение икосаэдра матрицами 3×3</h1>
-  <p>Интерактивную 3D-модель можно вращать мышкой или пальцем.</p>
+  <p>Зажмите левую кнопку мыши (или проведите пальцем), чтобы вращать 3D-икосаэдр.</p>
 
   <div class="card">
-    <div id="plot"></div>
+    <canvas id="scene"></canvas>
   </div>
 
   <div class="card">
@@ -164,47 +169,108 @@
     log += `   Длина каждого ребра: ${minDist.toFixed(6)} (все равны: ${allEqual})`;
     document.getElementById("output").textContent = log;
 
-    // 5. 3D-визуализация через Plotly
-    const edgeX = [], edgeY = [], edgeZ = [];
-    for (const { i, j } of edges) {
-      edgeX.push(vertices[i][0], vertices[j][0], null);
-      edgeY.push(vertices[i][1], vertices[j][1], null);
-      edgeZ.push(vertices[i][2], vertices[j][2], null);
+    // 5. 3D-визуализация на чистом HTML5 Canvas (без внешних библиотек)
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    let rotX = 0.45;
+    let rotY = 0.65;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
     }
 
-    const edgesTrace = {
-      type: "scatter3d",
-      mode: "lines",
-      name: "Рёбра (30)",
-      x: edgeX,
-      y: edgeY,
-      z: edgeZ,
-      line: { color: "#2563eb", width: 4 },
-      hoverinfo: "none",
-    };
+    function project([x, y, z], w, h) {
+      // Поворот вокруг Y и X для камеры
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const x1 = x * cosY + z * sinY;
+      const z1 = -x * sinY + z * cosY;
 
-    const verticesTrace = {
-      type: "scatter3d",
-      mode: "markers+text",
-      name: "Вершины (12)",
-      x: vertices.map(v => v[0]),
-      y: vertices.map(v => v[1]),
-      z: vertices.map(v => v[2]),
-      text: vertices.map((_, idx) => `v${idx + 1}`),
-      textposition: "top center",
-      marker: { color: "#dc2626", size: 6 },
-    };
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
 
-    Plotly.newPlot("plot", [edgesTrace, verticesTrace], {
-      margin: { l: 0, r: 0, b: 0, t: 10 },
-      scene: {
-        aspectmode: "data",
-        xaxis: { title: "X" },
-        yaxis: { title: "Y" },
-        zaxis: { title: "Z" },
-      },
-      legend: { x: 0.02, y: 0.98 },
-    }, { responsive: true });
+      const fov = 6.5;
+      const scale = Math.min(w, h) * 0.42;
+      const factor = fov / (fov + z2);
+
+      return {
+        x: w / 2 + x1 * scale * factor,
+        y: h / 2 - y2 * scale * factor,
+        z: z2,
+      };
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const projected = vertices.map((v, idx) => ({
+        ...project(v, w, h),
+        idx,
+      }));
+
+      // Рисуем 30 рёбер
+      for (const { i, j } of edges) {
+        const p1 = projected[i];
+        const p2 = projected[j];
+        const avgZ = (p1.z + p2.z) / 2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.strokeStyle = avgZ < 0 ? "#2563eb" : "#93c5fd";
+        ctx.lineWidth = avgZ < 0 ? 2.5 : 1.5;
+        ctx.stroke();
+      }
+
+      // Сортируем вершины по глубине и рисуем 12 точек с подписями
+      const sorted = [...projected].sort((a, b) => b.z - a.z);
+      ctx.font = "600 13px system-ui, sans-serif";
+      for (const p of sorted) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.z < 0 ? 6 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.z < 0 ? "#dc2626" : "#f87171";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(`v${p.idx + 1}`, p.x + 8, p.y - 6);
+      }
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      rotY += (e.clientX - lastX) * 0.01;
+      rotX += (e.clientY - lastY) * 0.01;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      draw();
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      dragging = false;
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
   </script>
 </body>
 </html>
