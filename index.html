@@ -46,7 +46,7 @@
   <p>Зажмите левую кнопку мыши (или проведите пальцем), чтобы вращать 3D-икосаэдр.</p>
 
   <div class="card">
-    <canvas id="scene"></canvas>
+    <canvas id="scene" width="880" height="500"></canvas>
   </div>
 
   <div class="card">
@@ -55,13 +55,8 @@
   </div>
 
   <script>
-    // 1. Умножение матриц 3x3 и матрицы на вектор (без сторонних библиотек)
     function matMul(A, B) {
-      const res = [
-        [0, 0, 0],
-        [0, 0, 0],
-        [0, 0, 0],
-      ];
+      const res = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
       for (let i = 0; i < 3; i++) {
         for (let j = 0; j < 3; j++) {
           for (let k = 0; k < 3; k++) {
@@ -80,12 +75,7 @@
       ];
     }
 
-    const E = [
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ];
-
+    const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     const angle = (2 * Math.PI) / 5;
     const R = [
       [1, 0, 0],
@@ -100,7 +90,6 @@
       [0, 0, -1],
     ];
 
-    // 2. Генерация всех 60 уникальных матриц (BFS)
     function matrixKey(M) {
       return M.map(row =>
         row.map(val => (Math.round(val * 1e6) / 1e6 + 0).toFixed(6)).join(",")
@@ -124,8 +113,6 @@
     }
 
     const group60 = Array.from(uniqueMatrices.values());
-
-    // 3. Применение матриц к стартовой вершине v0
     const phi = (1 + Math.sqrt(5)) / 2;
     const v0 = [Math.sqrt(1 + phi * phi), 0, 0];
 
@@ -140,7 +127,6 @@
     }
     const vertices = Array.from(uniqueVertices.values());
 
-    // 4. Проверка равенства длин всех рёбер
     function dist(a, b) {
       return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     }
@@ -156,7 +142,6 @@
     const edges = pairs.filter(p => Math.abs(p.d - minDist) < 1e-5);
     const allEqual = edges.every(e => Math.abs(e.d - minDist) < 1e-6);
 
-    // Вывод текста в блок
     let log = "";
     log += `2. Сгенерировано уникальных матриц: ${group60.length}\n`;
     log += `3. Получено уникальных вершин: ${vertices.length}\n\n`;
@@ -169,7 +154,6 @@
     log += `   Длина каждого ребра: ${minDist.toFixed(6)} (все равны: ${allEqual})`;
     document.getElementById("output").textContent = log;
 
-    // 5. 3D-визуализация на чистом HTML5 Canvas (без внешних библиотек)
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
 
@@ -179,17 +163,7 @@
     let lastX = 0;
     let lastY = 0;
 
-    function resize() {
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw();
-    }
-
     function project([x, y, z], w, h) {
-      // Поворот вокруг Y и X для камеры
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
       const x1 = x * cosY + z * sinY;
       const z1 = -x * sinY + z * cosY;
@@ -210,8 +184,8 @@
     }
 
     function draw() {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const w = canvas.width;
+      const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
       const projected = vertices.map((v, idx) => ({
@@ -219,7 +193,6 @@
         idx,
       }));
 
-      // Рисуем 30 рёбер
       for (const { i, j } of edges) {
         const p1 = projected[i];
         const p2 = projected[j];
@@ -232,9 +205,8 @@
         ctx.stroke();
       }
 
-      // Сортируем вершины по глубине и рисуем 12 точек с подписями
       const sorted = [...projected].sort((a, b) => b.z - a.z);
-      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.font = "600 14px system-ui, sans-serif";
       for (const p of sorted) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.z < 0 ? 6 : 4.5, 0, Math.PI * 2);
@@ -253,10 +225,9 @@
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      canvas.setPointerCapture(e.pointerId);
     });
 
-    canvas.addEventListener("pointermove", e => {
+    window.addEventListener("pointermove", e => {
       if (!dragging) return;
       rotY += (e.clientX - lastX) * 0.01;
       rotX += (e.clientY - lastY) * 0.01;
@@ -265,12 +236,11 @@
       draw();
     });
 
-    canvas.addEventListener("pointerup", () => {
+    window.addEventListener("pointerup", () => {
       dragging = false;
     });
 
-    window.addEventListener("resize", resize);
-    resize();
+    draw();
   </script>
 </body>
 </html>
